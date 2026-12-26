@@ -1,5 +1,10 @@
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Routes, Route } from 'react-router'
+import ProductsPage from './pages/ProductsPage'
+import ProductDetailsPage from './pages/ProductDetailsPage'
+import SellerProductsPage from './pages/SellerProductsPage'
+import ProductFormPage from './pages/ProductFormPage'
+import './styles/catalog.css'
 import Layout from './components/Layout'
 import { AuthProvider } from './context/AuthContext'
 import ProtectedRoute from './components/ProtectedRoute'
@@ -16,6 +21,13 @@ createRoot(document.getElementById('root')).render(
       <Routes>
         <Route element={<Layout />}>
           <Route index element={<HomePage />} />
+          <Route path="produtos" element={<ProductsPage />} />
+          <Route path="produtos/:id" element={<ProductDetailsPage />} />
+          <Route element={<ProtectedRoute role="seller" />}>
+            <Route path="vendedor/produtos" element={<SellerProductsPage />} />
+            <Route path="vendedor/produtos/novo" element={<ProductFormPage />} />
+            <Route path="vendedor/produtos/:id/editar" element={<ProductFormPage />} />
+          </Route>
           <Route path="entrar" element={<LoginPage />} />
           <Route path="criar-conta" element={<RegisterPage />} />
           <Route element={<ProtectedRoute />}>

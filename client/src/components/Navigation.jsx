@@ -6,10 +6,14 @@ export default function Navigation() {
   return (
     <nav aria-label="Principal">
       <NavLink to="/">Início</NavLink>
+      <NavLink to="/produtos">Catálogo</NavLink>
       {loading ? <span role="status">A verificar sessão…</span> : user ? (
         <>
-          <NavLink to="/perfil">Perfil</NavLink>
           {user.role === 'seller' && <span className="seller-mark">Vendedor</span>}
+          <NavLink to="/perfil">Perfil</NavLink>
+          {user.role === 'seller' && (
+            <NavLink to="/vendedor/produtos">Os meus produtos</NavLink>
+          )}
           <button type="button" disabled={ending} onClick={logout}>
             {ending ? 'A terminar…' : 'Terminar sessão'}
           </button>

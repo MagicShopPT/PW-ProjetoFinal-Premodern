@@ -15,7 +15,7 @@ Desenvolver de raiz uma loja online de acordo com o enunciado `ProjetoFinal_loja
 
 ## Estado atual
 
-**Etapa 4 em validação local.** O registo, a autenticação e a edição de nomes estão disponíveis para compradores e vendedores. O registo público cria apenas compradores. A página inicial mantém a verificação de `GET /api/health`. As operações comerciais ficam para etapas posteriores.
+**Etapa 5 em validação local.** O catálogo e os detalhes são públicos. Cada vendedor gere os seus próprios artigos. O registo público cria compradores.
 
 ## Executar no Windows
 
@@ -64,6 +64,66 @@ npm.cmd ls --depth=0
 ```
 
 O teste usa o executor nativo do Node e inicia o Express numa porta local atribuída pelo sistema. O build gera `client/dist/`. O proxy só funciona durante o desenvolvimento. Para servir o build, o alojamento terá de encaminhar `/api` para o Express e as rotas do cliente para `index.html`.
+
+## Etapa 5 — catálogo e gestão de produtos (RF5–RF7)
+
+### Ensaio local com dados fictícios
+
+Na raiz, após instalar as dependências, parar a API. Seguir as precauções da demonstração académica da Etapa 4. Se já tiver as contas académicas, omitir o primeiro comando e utilizar as credenciais guardadas.
+
+```powershell
+npm.cmd run demo -w server
+$env:ACADEMIC_DEMO = '1'
+npm.cmd run demo:catalog -w server
+$env:SESSION_SECRET = node -p "require('node:crypto').randomBytes(32).toString('hex')"
+npm.cmd run dev
+```
+
+O segundo script de demonstração exige os dois vendedores fictícios em `server/db/academica.sqlite`. Insere seis categorias e nove produtos numa transação, incluindo um esgotado. Se já houver categorias ou artigos, preserva o catálogo. A base local vazia precisa de categorias e vendedores para permitir a criação de artigos. Dispensar `db:init` e `db:seed` da Etapa 3 para proteger a base original.
+
+Abrir `http://127.0.0.1:5173/produtos`, pesquisar por «Bon», ordenar por preço e abrir um detalhe em `/produtos/:id`. Voltar através da ligação para recuperar os filtros. Com uma conta de vendedor, abrir **Os meus produtos** em `/vendedor/produtos`. Criar em `/vendedor/produtos/novo`, editar em `/vendedor/produtos/:id/editar` e experimentar desativar e reativar. Confirmar a visibilidade numa janela privada e comparar com o acesso de um comprador.
+
+Com a aplicação parada, executar na raiz `npm.cmd test -w server -- test/products.test.js` para o catálogo ou `npm.cmd test` para todos os testes. Usar também os comandos de lint, build e auditoria acima. Os testes de produtos criam contas efémeras e usam SQLite em memória.
+
+### API e exemplos
+
+| Pedido | Resultado |
+| --- | --- |
+| `GET /api/categories` | Lista `categories` e mapa de referências locais `images`. |
+| `GET /api/products` | Página pública de artigos ativos. Stock zero implica `available: false`. |
+| `GET /api/products/:id` | Objeto `product` com descrição, categoria, preço, stock, disponibilidade, imagem e primeiro nome público do vendedor. Artigos ocultos ou inexistentes devolvem 404. |
+| `GET /api/seller/products` e `GET /api/seller/products/:id` | Lista paginada ou detalhe do próprio vendedor, incluindo artigos inativos e indicadores `isActive` e `hasHistory`. |
+| `POST /api/products` | Cria e devolve `product` (201). |
+| `PATCH /api/products/:id` | Atualiza os campos enviados e devolve `product` (200). |
+| `DELETE /api/products/:id` | Enviar `{}`. Devolve `{"action":"deleted"}` ou `{"action":"deactivated"}` (200). |
+
+Exemplo sem resultados para `GET /api/products?search=inexistente&category=1&sort=price_asc&page=1&limit=6` na demonstração.
+
+```json
+{"products":[],"page":1,"limit":6,"total":0,"totalPages":0}
+```
+
+Exemplo de corpo de criação com a categoria 1 da demonstração.
+
+```json
+{"name":"T-shirt Torre","description":"Algodão preto","categoryId":1,"price":"19,90","stock":4,"imagePath":"t-shirt-preta"}
+```
+
+A resposta inclui `priceCents` igual a 1990. Para esgotar um artigo, enviar `{"stock":0}` por PATCH. Para o ocultar, enviar `{"isActive":false}`. As escritas usam a sessão HttpOnly, a origem configurada, `X-PW-Request: 1` e `Content-Type: application/json`. Exemplo de erro de validação (400) para campos adicionais como `seller_id`:
+
+```json
+{"error":"Campo não autorizado."}
+```
+
+### Decisões para a defesa oral e limitações
+
+- O React mantém os filtros no URL. A API pesquisa no nome e descrição (até 100 caracteres de pesquisa), trata `!`, `%` e `_` literalmente e filtra pelo identificador positivo da categoria. O LIKE e NOCASE nativos do SQLite distinguem algumas variantes acentuadas de maiúsculas e minúsculas.
+- O servidor associa `recent` (predefinição), `name`, `price_asc` e `price_desc` a expressões SQL fixas. O identificador desempata os resultados. A contagem e a página partilham a mesma transação de leitura. LIMIT e OFFSET usam `limit` (1–48, por omissão 6) e `page` (1–100000, por omissão 1). Uma página além do fim devolve a lista vazia.
+- O servidor aceita preço em texto entre 0 e 9999999,99 euros, com ponto ou vírgula e até duas casas decimais. Converte as partes inteiras em cêntimos sem arredondar frações binárias. Valida nome (1–120 caracteres), descrição (1–3000), categoria existente e stock inteiro (0–1000000).
+- A sessão fornece o proprietário. A API exige o perfil de vendedor e restringe o SQL ao proprietário (404 para artigo alheio). Desativar é reversível. Eliminar sem histórico é definitivo. Com linhas de encomenda, DELETE desativa dentro de uma transação de escrita imediata que evita alterações concorrentes entre a verificação e a decisão. Mantêm-se as chaves estrangeiras e os triggers históricos.
+- O formulário aceita uma chave de ilustração da lista fechada ou `null`. O cliente mostra uma das nove posições de `artigos.png` ou uma imagem de substituição. Referências antigas desconhecidas recebem a substituição. Não há pedidos a URLs fornecidos por utilizadores.
+- A gestão de categorias e o carregamento de ficheiros ficam fora desta etapa. O catálogo é consultivo. Carrinho, checkout, pagamentos, avaliações e favoritos estão por implementar.
+- Para o relatório académico, registar o apoio do Codex no desenvolvimento e validação e a geração da ilustração local por IA para a demonstração. Distinguir os ensaios automatizados no Edge da revisão pessoal pelo estudante.
 
 ## Etapa 4 — contas e permissões
 
@@ -166,7 +226,7 @@ O cliente valida ambos os campos e mostra uma mensagem de indisponibilidade se o
 
 ## Base de dados local da Etapa 3 (procedimento separado)
 
-**Atenção:** para a Etapa 4, dispensar os comandos de inicialização e seed abaixo. Executá-los sobre a base de desenvolvimento antiga pode iniciar uma atualização e requer aprovação prévia.
+**Atenção:** para as Etapas 4 e 5, dispensar os comandos de inicialização e seed abaixo. Executá-los sobre a base de desenvolvimento antiga pode iniciar uma atualização e requer aprovação prévia.
 
 Usar Node.js 26.2.0 x64 no Windows, como na validação. Na raiz de uma cópia nova, executar `npm.cmd ci --ignore-scripts` antes dos comandos seguintes. O driver nativo better-sqlite3 13.2.0 inclui o binário Windows x64 no pacote e carregou SQLite 3.54.1 sem compilação local. Para confirmar a versão do motor após instalar, executar:
 

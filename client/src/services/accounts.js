@@ -1,29 +1,15 @@
-async function request(path, method = 'GET', body = {}) {
-  const options = { method, credentials: 'same-origin', signal: AbortSignal.timeout(10000) }
-  if (method !== 'GET') {
-    options.headers = { 'Content-Type': 'application/json', 'X-PW-Request': '1' }
-    options.body = JSON.stringify(body)
-  }
-  let response
-  try {
-    response = await fetch('/api' + path, options)
-  } catch {
-    throw new Error('Não foi possível contactar o servidor. Tente novamente.')
-  }
-  const data = await response.json().catch(() => null)
-  if (!response.ok || !data) {
-    const error = new Error(data?.error || 'Não foi possível concluir o pedido.')
-    error.status = response.status
-    throw error
-  }
+import { request } from './http'
+
+async function account(path, method, fields) {
+  const data = await request(path, method, fields)
   return data.user
 }
 
 export const accounts = {
-  session: () => request('/auth/me'),
-  register: fields => request('/auth/register', 'POST', fields),
-  login: fields => request('/auth/login', 'POST', fields),
-  logout: () => request('/auth/logout', 'POST'),
-  profile: () => request('/users/me'),
-  update: fields => request('/users/me', 'PATCH', fields),
+  session: () => account('/auth/me'),
+  register: fields => account('/auth/register', 'POST', fields),
+  login: fields => account('/auth/login', 'POST', fields),
+  logout: () => account('/auth/logout', 'POST'),
+  profile: () => account('/users/me'),
+  update: fields => account('/users/me', 'PATCH', fields),
 }
