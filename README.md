@@ -15,7 +15,7 @@ Desenvolver de raiz uma loja online de acordo com o enunciado `ProjetoFinal_loja
 
 ## Estado atual
 
-**Etapa 5 em validação local.** O catálogo e os detalhes são públicos. Cada vendedor gere os seus próprios artigos. O registo público cria compradores.
+**Etapa 6 em validação local.** O catálogo é público. Os compradores podem gerir o carrinho, simular uma compra e consultar as suas encomendas. Os vendedores gerem os seus artigos e consultam as respetivas vendas.
 
 ## Executar no Windows
 
@@ -64,6 +64,71 @@ npm.cmd ls --depth=0
 ```
 
 O teste usa o executor nativo do Node e inicia o Express numa porta local atribuída pelo sistema. O build gera `client/dist/`. O proxy só funciona durante o desenvolvimento. Para servir o build, o alojamento terá de encaminhar `/api` para o Express e as rotas do cliente para `index.html`.
+
+## Etapa 6 — carrinho, compra simulada e histórico (RF8–RF10)
+
+### Demonstração local
+
+1. Usar os comandos de instalação e arranque acima e a **demonstração académica da Etapa 5** abaixo. Preparar as contas fictícias e o catálogo apenas na base académica isolada, com a API parada. Se já existirem, reutilizar as contas locais. Dispensar os comandos de inicialização e povoamento da Etapa 3.
+2. Em `/produtos`, entrar como comprador, adicionar artigos de dois vendedores, abrir um detalhe e voltar ao carrinho. Recarregar a página. Alterar a quantidade, premir **Atualizar**, remover um artigo e voltar a adicioná-lo. **Limpar carrinho** remove todas as linhas.
+3. Abrir `/checkout`, rever os artigos e indicar apenas uma morada fictícia, por exemplo «Rua do Exemplo, 1, Vila Fictícia». Confirmar a compra simulada. A confirmação apresenta o número, o estado inicial pendente e o total efetivo. Não há cobrança, expedição nem campos bancários.
+4. Consultar `/encomendas` e abrir o detalhe. Com outra conta de comprador verificar o isolamento. Entrar com cada vendedor em `/vendedor/encomendas` e comparar os seus artigos e subtotais. Para comparar sessões em simultâneo usar perfis de navegador separados.
+5. Para demonstrar falta de stock, deixar o checkout aberto e reduzir o stock pelo formulário do vendedor noutro perfil. Confirmar a compra, rever a mensagem e corrigir ou remover a linha no carrinho. Cada simulação bem-sucedida desconta stock na base académica e fica no histórico.
+
+### API e persistência do carrinho (RF8)
+
+| Pedido em `/api` | Corpo ou resultado |
+| --- | --- |
+| `GET /cart` | Versão, linhas, disponibilidade e estimativa em cêntimos. |
+| `PUT /cart/:id` | `{"version":"<versão recebida>","quantity":2}` adiciona o produto ou define a quantidade absoluta. |
+| `DELETE /cart/:id` | `{"version":"<versão recebida>"}` retira o artigo. |
+| `DELETE /cart` | Mesmo corpo, limpa o carrinho. |
+| `POST /orders` | Confirma a versão revista com uma morada fictícia (RF9). |
+| `GET /orders`, `GET /orders/:id` | Histórico e detalhe do próprio comprador (RF10). |
+| `GET /seller/orders`, `GET /seller/orders/:id` | Vendas e linhas do próprio vendedor (RF10). |
+
+O carrinho está na memória do servidor, na sessão autenticada de comprador. Mantém-se ao navegar e recarregar até ao logout, rotação, expiração ou reinício do processo. O React descarta o estado ao mudar de conta. O cookie HttpOnly identifica a sessão. O navegador não guarda artigos, credenciais ou moradas em localStorage ou sessionStorage. O catálogo e os detalhes continuam públicos.
+
+Cada escrita exige a origem prevista, o cabeçalho `X-PW-Request: 1`, JSON e a versão atual. O servidor só aceita os campos documentados. Perfis incorretos recebem 403, sessões em falta 401, dados inválidos 400 e referências privadas alheias 404. Usar a nova versão devolvida após cada alteração. É possível ter 50 produtos distintos e 1 a 99 unidades por artigo, dentro do stock. O stock não fica reservado. Um artigo removido ou inativo recebe uma indicação de indisponibilidade e pode ser retirado do carrinho.
+
+### Checkout simulado (RF9)
+
+Ao abrir o checkout pelo carrinho, a aplicação volta a consultar o catálogo. Se o preço unitário mudou, o servidor renova a versão e conserva o preço da primeira seleção para comparação. A interface indica o preço anterior e o atual e exige uma confirmação adicional para o novo total. A API valida a versão no servidor. A caixa de confirmação pertence à interface. Se o preço mudar após a revisão, a transação recusa a versão anterior (409), sem consumir o carrinho.
+
+**Identidade do produto.** O SQLite pode reutilizar o id de um produto eliminado sem histórico. O serviço compara também o vendedor, o nome e o preço. Isto reduz o risco de troca de artigos nesta demonstração. Um artigo recriado com exatamente o mesmo id, vendedor, nome e preço continua indistinguível para estas verificações. Distinguir todas as recriações exigiria um identificador permanente adicional.
+
+Exemplo abreviado de uma linha após PUT e da confirmação correspondente. Substituir o marcador pela versão devolvida pela API, que muda após cada edição.
+
+```json
+{"version":"<versão recebida>","items":[{"productId":1,"name":"Artigo fictício","quantity":2,"priceCents":1990,"subtotalCents":3980,"available":true}],"totalCents":3980}
+```
+
+`POST /api/orders` recebe apenas o seguinte objeto. Produtos e quantidades já estão na sessão.
+
+```json
+{"version":"<versão recebida>","shippingAddress":"Rua do Exemplo, 1, Vila Fictícia"}
+```
+
+Exemplo de resposta HTTP 201 com identificador ilustrativo:
+
+```json
+{"order":{"id":1,"totalCents":3980}}
+```
+
+- A identidade vem da sessão. O servidor lê preço, atividade, vendedor e stock no SQLite. Quantidade e preço são inteiros. O máximo de 50 × 99 × 999 999 999 cêntimos cabe num inteiro seguro. O total resulta da soma dos subtotais e é conferido com as linhas geradas pelo SQLite.
+- A transação síncrona usa `BEGIN IMMEDIATE` antes da primeira leitura do catálogo. O desconto condicional exige produto ativo e stock suficiente, com uma linha alterada por artigo. Descontos, cabeçalho, linhas e verificação do total ficam na mesma transação. Uma falha reverte tudo e preserva o carrinho. Stock insuficiente, versão antiga ou preço alterado devolvem 409. Confirmar de novo apenas após rever os artigos.
+- A operação usa a versão aleatória do carrinho na sessão do comprador. Após o commit, guarda em memória o último resultado e a impressão da morada normalizada e consome o carrinho. O reenvio da mesma versão com os mesmos dados devolve 200 e a mesma confirmação. Uma morada diferente com essa versão devolve 409. Versões consumidas mais antigas deixam de corresponder ao carrinho.
+- **Limite de idempotência.** A última resposta só pode ser recuperada na sessão atual, numa instância. Não há registo persistente da chave no SQLite. Reinício, expiração, múltiplos processos ou falha entre commit e resposta impedem garantir a recuperação da confirmação. Em caso de dúvida consultar o histórico antes de repetir. Bloqueios SQLite devolvem 503 sem repetição automática.
+
+### Históricos e defesa oral (RF10)
+
+As consultas parametrizadas filtram pela identidade da sessão antes de agregar. A lista inclui número, data, estado e total. No detalhe, o comprador vê a entrega fictícia e todas as linhas. O vendedor vê apenas as suas linhas e a respetiva soma, sem a morada, o comprador ou artigos alheios. Não há operação para alterar estados.
+
+Os valores históricos vêm de `order_items`. Os triggers verificam o produto na inserção e impedem editar ou eliminar linhas. O SQLite calcula cada subtotal e as chaves estrangeiras protegem produtos encomendados. A aplicação garante a existência de linhas, a correspondência do total e a ausência de operações para substituir o comprador ou o total. Uma escrita SQL direta aos cabeçalhos fora do serviço não tem todas estas garantias. O esquema mantém-se inalterado.
+
+**Validação.** Na raiz executar `npm.cmd test -w server -- test/orders.test.js`, `npm.cmd test`, `npm.cmd run lint`, `npm.cmd run build` e `npm.cmd audit --audit-level=high`. Os ensaios usam SQLite em memória e, para reproduzir contenção entre ligações, uma cópia temporária dos dados fictícios criada a partir da memória. O histórico académico é apresentado sem paginação.
+
+**Apoio de IA.** O Codex apoiou a leitura do enunciado e do esquema, o desenvolvimento da API e do React, a preparação de dados fictícios, os testes de concorrência, os percursos automatizados no Edge e esta documentação. Na defesa, distinguir os ensaios automatizados das verificações pessoais realizadas pelo estudante.
 
 ## Etapa 5 — catálogo e gestão de produtos (RF5–RF7)
 
@@ -122,7 +187,7 @@ A resposta inclui `priceCents` igual a 1990. Para esgotar um artigo, enviar `{"s
 - O servidor aceita preço em texto entre 0 e 9999999,99 euros, com ponto ou vírgula e até duas casas decimais. Converte as partes inteiras em cêntimos sem arredondar frações binárias. Valida nome (1–120 caracteres), descrição (1–3000), categoria existente e stock inteiro (0–1000000).
 - A sessão fornece o proprietário. A API exige o perfil de vendedor e restringe o SQL ao proprietário (404 para artigo alheio). Desativar é reversível. Eliminar sem histórico é definitivo. Com linhas de encomenda, DELETE desativa dentro de uma transação de escrita imediata que evita alterações concorrentes entre a verificação e a decisão. Mantêm-se as chaves estrangeiras e os triggers históricos.
 - O formulário aceita uma chave de ilustração da lista fechada ou `null`. O cliente mostra uma das nove posições de `artigos.png` ou uma imagem de substituição. Referências antigas desconhecidas recebem a substituição. Não há pedidos a URLs fornecidos por utilizadores.
-- A gestão de categorias e o carregamento de ficheiros ficam fora desta etapa. O catálogo é consultivo. Carrinho, checkout, pagamentos, avaliações e favoritos estão por implementar.
+- A gestão de categorias e o carregamento de ficheiros ficam fora desta etapa. A Etapa 6 acrescenta o carrinho e a compra simulada. Pagamentos, avaliações e favoritos continuam por implementar.
 - Para o relatório académico, registar o apoio do Codex no desenvolvimento e validação e a geração da ilustração local por IA para a demonstração. Distinguir os ensaios automatizados no Edge da revisão pessoal pelo estudante.
 
 ## Etapa 4 — contas e permissões

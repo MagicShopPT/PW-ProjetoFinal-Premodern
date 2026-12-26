@@ -1,5 +1,6 @@
 import express from 'express'
 import { productRoutes } from './routes/products.js'
+import { orderRoutes } from './routes/orders.js'
 import helmet from 'helmet'
 import { sessionStore } from './middleware/session.js'
 import { accountRoutes } from './routes/accounts.js'
@@ -17,6 +18,7 @@ export function createApp(options) {
     app.locals.sessions = sessions
     app.use('/api', accountRoutes({ ...options, sessions }))
     app.use('/api', productRoutes({ ...options, sessions }))
+    app.use('/api', orderRoutes({ ...options, sessions }))
   }
   app.use(notFound)
   app.use(handleError)

@@ -2,6 +2,7 @@ import { Link, useSearchParams } from 'react-router'
 import { useResource } from '../hooks/useResource'
 import { catalog } from '../services/products'
 import ProductVisual from '../components/ProductVisual'
+import { AddProduct } from '../context/CartContext'
 import { Price, Availability, RequestError } from '../components/ProductInfo'
 import ProductPagination from '../components/ProductPagination'
 
@@ -68,6 +69,7 @@ export default function ProductsPage() {
                     <Availability product={product} />
                   </div>
                 </Link>
+                <AddProduct product={product} />
               </article>
             ))}
           </div>

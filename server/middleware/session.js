@@ -71,7 +71,10 @@ export function sessionStore({ db, secret, secure, now = Date.now }) {
     const session = sessions.get(key(req))
     if (session && session.expires > now()) {
       req.user = findById(db, session.userId)
-      if (req.user) return next()
+      if (req.user) {
+        req.session = session
+        return next()
+      }
     }
     end(req, res)
     res.status(401).json({ error: 'Inicie sessão para continuar.' })
