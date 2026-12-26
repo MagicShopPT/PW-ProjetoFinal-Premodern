@@ -1,0 +1,140 @@
+* { box-sizing: border-box; }
+
+:root {
+  --ink: #261e1a;
+  --paper: #f8f2e4;
+  --rust: #932e20;
+  --gold: #edbe78;
+  font-family: "Segoe UI", Arial, sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+}
+
+body, h1, h2, p { margin: 0; }
+
+#root {
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+}
+
+main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.wrap {
+  width: min(86%, 1320px);
+  margin-inline: auto;
+}
+
+a { color: inherit; }
+a:focus-visible, section:focus-visible { outline: 3px solid var(--rust); outline-offset: 5px; }
+header a:focus-visible { outline-color: var(--gold); }
+main:focus-visible { outline: 3px solid var(--rust); outline-offset: -3px; }
+.skip { position: absolute; top: -10rem; background: white; padding: 1rem; }
+.skip:focus { top: 1rem; left: 1rem; }
+
+header, footer {
+  background: #211d19;
+  color: var(--paper);
+}
+
+header .wrap, footer .wrap, nav, .brand, .health {
+  display: flex;
+  align-items: center;
+}
+
+header .wrap, footer .wrap { justify-content: space-between; }
+header { border-bottom: 3px solid #b8844c; }
+header .wrap { min-height: 86px; }
+header a { text-decoration: none; }
+.brand { gap: 14px; font: bold 1.5rem Georgia, serif; }
+.brand svg { color: var(--gold); }
+nav { gap: 2rem; }
+nav a { padding: .8rem 0; border-bottom: 2px solid transparent; }
+nav a:hover, nav a[aria-current] { color: var(--gold); border-color: currentColor; }
+
+.hero {
+  flex: 1;
+  display: grid;
+  align-items: center;
+  background:
+    linear-gradient(90deg, #f6f0df 0%, #f6f0dff2 33%, transparent 52%),
+    #f6f0df url('/castelo.png') 65% center / cover no-repeat;
+  padding-block: clamp(4rem, 8vw, 10rem);
+  border-bottom: 1px solid #bca889;
+}
+
+.label {
+  color: var(--rust);
+  font-weight: bold;
+  font-size: .82rem;
+  text-transform: uppercase;
+  letter-spacing: .22em;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.label::before { content: ''; width: 3rem; height: 2px; background: currentColor; }
+h1 {
+  margin-block: 1.5rem;
+  font: normal clamp(4rem, 7.6vw, 8.5rem)/.95 Georgia, serif;
+  letter-spacing: -.055em;
+}
+
+em { color: var(--rust); display: block; }
+.hero:has(.back) h1 { max-width: 9ch; font-size: clamp(3rem, 6vw, 7rem); }
+.intro, .back {
+  max-width: min(37%, 26rem);
+  line-height: 1.65;
+  font-size: 1.125rem;
+}
+
+.back { color: var(--rust); }
+.health { gap: 1.25rem; padding-block: 2rem; }
+.health svg { color: var(--rust); }
+h2 { font: bold 1.4rem Georgia, serif; margin-bottom: .3rem; }
+code { color: #635749; }
+.health p { margin-left: auto; font-weight: 600; display: flex; align-items: center; gap: .75rem; }
+.health p::before {
+  content: '';
+  border-radius: 50%;
+  width: .65rem;
+  height: .65rem;
+  flex: none;
+  background: currentColor;
+  box-shadow: 0 0 0 5px #0001;
+}
+.online { color: #225b3e; }
+.offline { color: var(--rust); }
+footer .wrap { color: #e2d7c6; font-size: .875rem; padding-block: 1.5rem; }
+
+@media (max-width: 900px) {
+  header .wrap, footer .wrap { flex-direction: column; gap: .6rem; padding-block: 1rem; }
+  .brand { font-size: 1.25rem; }
+  .brand svg { width: 30px; height: 34px; }
+  nav a { padding: .6rem 0; }
+  .hero {
+    background-image: url('/castelo.png');
+    background-position: bottom right;
+    background-size: 145% auto;
+    padding: 3rem 0 65vw;
+    position: relative;
+    isolation: isolate;
+  }
+  .hero::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(#f6f0df calc(100% - 65vw), transparent calc(100% - 48vw));
+  }
+  h1 { font-size: min(15.5vw, 5rem); }
+  .hero:has(.back) h1 { font-size: min(13vw, 4rem); max-width: 100%; }
+  .intro { max-width: 32rem; font-size: 1rem; }
+  .health { flex-wrap: wrap; gap: 1rem; }
+  .health p { width: 100%; margin-left: .5rem; }
+}
