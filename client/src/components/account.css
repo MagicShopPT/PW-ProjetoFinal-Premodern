@@ -1,0 +1,96 @@
+nav button, .account button, .session-warning button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  padding: .75rem 0;
+}
+
+nav .signup {
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--gold);
+  border-radius: 4px;
+  padding: .7rem 1.15rem;
+  border: 0;
+}
+
+nav .signup:hover, nav .signup[aria-current] { color: var(--ink); background: #ffda9d; }
+nav button:hover { color: var(--gold); }
+button:focus-visible { outline: 3px solid var(--rust); outline-offset: 4px; }
+nav button:focus-visible { outline-color: var(--gold); }
+button:disabled { cursor: wait; opacity: .75; }
+.seller-mark { color: var(--gold); font-weight: 600; }
+.session-warning { text-align: center; padding: 1rem; color: var(--rust); }
+.session-warning button { text-decoration: underline; }
+
+.account {
+  flex: 1;
+  display: grid;
+  align-items: center;
+  padding-block: clamp(2.5rem, 5vw, 6rem);
+  background:
+    linear-gradient(90deg, #f8f2e4 28%, #f8f2e4ed 42%, transparent 62%),
+    #f8f2e4 url('/castelo.png') 58% center / cover no-repeat;
+}
+
+.account-panel { max-width: 27rem; }
+.account-panel h1 {
+  font: normal clamp(2.75rem, 5vw, 4.75rem)/1.08 Georgia, serif;
+  letter-spacing: -.045em;
+  margin-block: 1rem;
+}
+.account-panel p { line-height: 1.5; }
+.account-panel .label { font-size: .75rem; }
+.account-panel .identity { font-weight: 600; overflow-wrap: anywhere; }
+.account-panel .required-note, .account-panel small { font-size: .9rem; color: #594839; }
+.account-panel fieldset, .account-panel label, .name-pair { display: grid; gap: .45rem; }
+.account-panel fieldset { gap: 1.15rem; min-width: 0; border: 0; padding: 0; margin: 1.4rem 0; }
+.account-panel label { font-weight: 600; min-width: 0; }
+.name-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.account-panel small { font-weight: 400; }
+.account-panel input {
+  font: inherit;
+  font-weight: 400;
+  color: var(--ink);
+  background: #fffcf4;
+  border: 1px solid #867461;
+  padding: .8rem 1rem;
+  min-width: 0;
+  width: 100%;
+  border-radius: 4px;
+}
+.account-panel input:focus-visible { outline: 3px solid var(--rust); outline-offset: 2px; }
+.account-panel button {
+  background: var(--rust);
+  color: white;
+  padding: .95rem 1.4rem;
+  font-weight: 600;
+  border-radius: 4px;
+}
+.account-panel button:hover { background: #742518; }
+.account-panel a { color: var(--rust); font-weight: 600; text-underline-offset: .2em; }
+.account-panel [role="alert"] { color: var(--rust); font-weight: 600; }
+.account-panel [role="status"]:not(:empty) { color: #225b3e; margin-bottom: 1rem; }
+
+@media (max-width: 1050px) {
+  .account {
+    background:
+      linear-gradient(#f8f2e4 calc(100% - 34vw), transparent calc(100% - 18vw)),
+      #f8f2e4 url('/castelo.png') bottom right / 100% auto no-repeat;
+    padding-bottom: 36vw;
+  }
+  .account-panel { margin-inline: auto; }
+}
+
+@media (max-width: 900px) {
+  header nav { flex-wrap: wrap; justify-content: center; gap: .25rem 1.1rem; }
+  nav .signup { padding: .55rem .85rem; }
+  .seller-mark { order: 1; text-align: center; width: 100%; }
+}
+
+@media (max-width: 470px) {
+  .name-pair { grid-template-columns: 1fr; }
+  header nav { gap: .25rem .8rem; font-size: .95rem; }
+}

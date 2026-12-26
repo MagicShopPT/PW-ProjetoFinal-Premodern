@@ -13,6 +13,9 @@ export default defineConfig(({ mode }) => {
       port: 5173,
       strictPort: true,
       cors: false,
+      fs: {
+        deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/*.sqlite*', '**/*.db*'],
+      },
       proxy: {
         '/api': { target: `http://127.0.0.1:${PORT}` },
       },

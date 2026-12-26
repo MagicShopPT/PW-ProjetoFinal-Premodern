@@ -15,21 +15,23 @@ Desenvolver de raiz uma loja online de acordo com o enunciado `ProjetoFinal_loja
 
 ## Estado atual
 
-**Etapa 3 preparada para validação local.** O servidor dispõe de esquema SQLite, dados fictícios, repositórios e testes. A página inicial verifica a comunicação com a API e existe uma página 404. O único endpoint continua a ser `GET /api/health`. As operações comerciais e a autenticação ficam para etapas posteriores.
+**Etapa 4 em validação local.** O registo, a autenticação e a edição de nomes estão disponíveis para compradores e vendedores. O registo público cria apenas compradores. A página inicial mantém a verificação de `GET /api/health`. As operações comerciais ficam para etapas posteriores.
 
 ## Executar no Windows
 
 Abrir o PowerShell na raiz do projeto. Ambiente usado para validação: Node.js 26.2.0 e npm 11.13.0.
-Na primeira utilização, executar os dois comandos seguintes. Nos arranques seguintes basta o segundo.
+Instalar uma vez com o primeiro comando. Em cada novo terminal, gerar o segredo no ambiente do processo e iniciar o projeto. O comando de geração não imprime o segredo nem o grava no repositório.
 
 ```powershell
 npm.cmd ci --ignore-scripts
+$env:SESSION_SECRET = node -p "require('node:crypto').randomBytes(32).toString('hex')"
 npm.cmd run dev
 ```
 
 Abrir [a página inicial](http://127.0.0.1:5173/) ou [a API local](http://127.0.0.1:3001/api/health). Usar Ctrl+C para parar os dois processos. Os servidores escutam apenas em 127.0.0.1. Se a porta 5173 estiver ocupada, o Vite assinala o conflito. Para usar a porta 5174, abrir dois terminais na raiz e executar um comando em cada um.
 
 ```powershell
+$env:APP_ORIGIN = 'http://127.0.0.1:5174'
 npm.cmd run dev -w server
 npm.cmd run dev -w client -- --port 5174
 ```
@@ -45,9 +47,11 @@ Ambos devem apresentar `status` igual a `ok` e `service` igual a `premodern-api`
 
 O comando `ci --ignore-scripts` usa as versões do ficheiro de bloqueio e omite scripts de instalação. O arranque, o build, os testes e o lint foram verificados assim no Windows. Se o ficheiro de bloqueio mudar, repetir estas verificações, pois uma nova dependência pode exigir um script de instalação.
 
-### Configuração opcional
+### Configuração do servidor
 
-Os valores predefinidos permitem arrancar sem ficheiro de ambiente. Para personalizar a porta da API, executar uma vez `Copy-Item server/.env.example server/.env` se o destino ainda não existir. Editar `PORT` (por omissão 3001) e reiniciar ambos os processos. O Node lê o ficheiro e o Vite usa a porta no proxy de desenvolvimento. `NODE_ENV=development` mantém HSTS desativado localmente. Reservar `production` para execução com HTTPS. Manter segredos fora das variáveis `VITE_`, acessíveis ao navegador.
+`SESSION_SECRET` é obrigatório. Gerar 32 bytes aleatórios conforme indicado acima no PowerShell que inicia a API. Em alternativa, copiar `server/.env.example` para `server/.env` apenas se ainda não existir e preencher localmente. O valor deve ser privado, único por ambiente e ficar fora de Git e do prefixo `VITE_`. Para retirar a variável da sessão do PowerShell depois de parar o servidor, usar `Remove-Item Env:SESSION_SECRET`.
+
+`PORT` define a porta do Express (3001). O Vite lê essa porta para o proxy. `APP_ORIGIN` deve coincidir com a origem aberta no navegador, incluindo esquema, endereço e porta, sem barra final. Para desenvolvimento usar `http://127.0.0.1:5173`. Se usar a porta 5174, definir a origem alternativa no terminal da API antes do arranque. Em produção usar `NODE_ENV=production` e uma origem HTTPS explícita, com o proxy HTTPS a encaminhar a API na mesma origem. `ACADEMIC_DEMO=0` seleciona a base local.
 
 ### Verificações na raiz
 
@@ -60,6 +64,70 @@ npm.cmd ls --depth=0
 ```
 
 O teste usa o executor nativo do Node e inicia o Express numa porta local atribuída pelo sistema. O build gera `client/dist/`. O proxy só funciona durante o desenvolvimento. Para servir o build, o alojamento terá de encaminhar `/api` para o Express e as rotas do cliente para `index.html`.
+
+## Etapa 4 — contas e permissões
+
+### Utilizar a aplicação
+
+1. Abrir **Criar conta** (`/criar-conta`). Introduzir nome próprio e apelido (1 a 60 caracteres cada), email e palavra-passe de 12 a 128 caracteres. Usar apenas informação fictícia. O servidor retira os espaços exteriores do email e converte-o para minúsculas. A palavra-passe é preservada tal como foi escrita antes da derivação.
+2. Em **Entrar** (`/entrar`), usar o email e a palavra-passe do registo. O navegador recebe um cookie e o React volta a consultar a sessão ao recarregar a página.
+3. **Perfil** (`/perfil`) mostra email e perfil e permite alterar apenas os nomes. O vendedor tem uma indicação própria na navegação. **Terminar sessão** revoga a sessão atual no servidor e expira o cookie.
+
+### Pedidos à API
+
+| Método e caminho | Corpo e resultado |
+| --- | --- |
+| `POST /api/auth/register` | `firstName`, `lastName`, `email`, `password`. Cria um comprador (201). Email duplicado devolve 409. |
+| `POST /api/auth/login` | `email`, `password`. Valida a palavra-passe, roda a sessão e devolve o utilizador (200). |
+| `POST /api/auth/logout` | Objeto vazio `{}`. Revoga a sessão atual (200). |
+| `GET /api/auth/me` | Restaura a identidade da sessão (200). |
+| `GET /api/users/me` | Lê o perfil da própria conta (200). |
+| `PATCH /api/users/me` | Aceita apenas `firstName` e/ou `lastName`. Devolve o perfil atualizado (200). |
+
+As respostas de conta usam `user` com id, nomes, email e perfil. Os erros têm um campo `error`. Pedidos inválidos devolvem 400, sessões inválidas 401, falta de permissão ou falha da proteção de origem 403 e excesso de tentativas 429 com `Retry-After`. O login devolve o mesmo erro para email desconhecido e palavra-passe incorreta.
+
+### Chave e capacidade das sessões
+
+Gerar `SESSION_SECRET` com o comando PowerShell da secção de arranque. A API valida o segredo **antes de abrir o SQLite**. São obrigatórios exatamente 64 caracteres hexadecimais (32 bytes depois da descodificação), sem espaços. O servidor rejeita valores ausentes, blocos repetidos, menos de 16 bytes distintos e sequências de passo constante. Estas regras detetam formatos e padrões inseguros, **mas não comprovam que a chave foi gerada aleatoriamente**. Usar sempre o gerador criptográfico do Node, sem escolher o valor à mão.
+
+Cada processo aceita até **1 000 sessões**. O servidor verifica a validade em cada acesso protegido e limpa entradas expiradas a cada minuto, mesmo sem novos logins. Ao atingir o limite volta a limpar antes de admitir outra sessão. Sem vaga, responde com HTTP 503 e `Retry-After: 60`. O cliente pode tentar novamente após esse intervalo, sem garantia de disponibilidade. A rotação da sessão do próprio navegador substitui apenas a sua entrada. Nenhuma sessão de terceiros é expulsa. O logout liberta a vaga imediatamente.
+
+O temporizador usa `unref()` para permitir a saída do Node. Ao encerrar o servidor, a API cancela a limpeza e esvazia o mapa de sessões. Este limite protege a memória de uma instância académica. Para vários processos seria necessário um armazenamento comum com expiração e controlo de capacidade.
+
+### Segurança e decisões para a defesa
+
+- **Autenticação.** O Node executa scrypt assíncrono (N=131072, r=8, p=1) com sal aleatório de 16 bytes e chave de 64 bytes. Compara os resultados com `timingSafeEqual`. Para um email desconhecido executa a mesma derivação. Só a consulta privada de credenciais lê o hash. O servidor usa instruções preparadas e a restrição UNIQUE protege registos concorrentes.
+- **Sessões.** Um identificador opaco de 32 bytes aleatórios fica no cookie HttpOnly, SameSite=Strict, Path=/, durante uma hora sem renovação automática. Em produção é Secure com prefixo `__Host-` e exige HTTPS. A API guarda em memória o HMAC-SHA-256 do identificador como chave, a referência ao utilizador e a expiração. O React conserva apenas os dados públicos em memória. Não há tokens no localStorage. Reiniciar o processo invalida todas as sessões. Terminar uma sessão não revoga as de outros dispositivos.
+- **CSRF e CORS.** As escritas exigem origem igual a `APP_ORIGIN`, JSON e `X-PW-Request: 1`. O navegador usa caminhos relativos pelo proxy Vite sem CORS aberto. O servidor aplica Helmet e as respostas de conta usam `no-store`. Nunca registar corpo de autenticação ou cookies nos logs do servidor ou proxy.
+- **Autorização.** O registo público ignora o perfil pedido e usa o valor predefinido `buyer`. Em cada acesso protegido o servidor lê o utilizador pelo id da sessão. O PATCH usa esse id e rejeita campos adicionais, incluindo email e perfil. O middleware de perfil pode ser encadeado depois do de sessão para exigir `seller`. Estas permissões são testadas sem rotas comerciais. A proteção React apenas orienta a navegação.
+- **Limites.** Por janela de 15 minutos há até 30 pedidos de registo/login por IP e 5 tentativas de login por email normalizado, incluindo sucessos. A limitação e as sessões são locais a um processo. O proxy de desenvolvimento pode concentrar os pedidos no mesmo IP. Uma instalação distribuída exigiria armazenamento partilhado, regras de proxy confiável, TLS e revisão dos limites. O registo duplicado é assinalado com 409. Não existe recuperação de palavra-passe nem mudança de email.
+- **Testes.** `npm.cmd test -w server -- test/auth.test.js` executa os testes de contas com SQLite em memória, segredos efémeros e portas locais atribuídas pelo sistema. `npm.cmd test` inclui também os testes anteriores.
+
+Para fundamentar estes parâmetros na defesa, consultar as recomendações da OWASP sobre [armazenamento de palavras-passe](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html) e [gestão de sessões](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html).
+
+### Demonstração académica local
+
+Na raiz, com a API parada, usar um terminal PowerShell interativo privado, sem gravação, partilha de ecrã nem redirecionamento de saída. Preparar o segredo da sessão como indicado acima. Executar o primeiro comando apenas uma vez, com a base académica ainda inexistente.
+
+```powershell
+npm.cmd run demo -w server
+$env:ACADEMIC_DEMO = '1'
+npm.cmd run dev
+```
+
+O comando reserva em exclusivo `server/db/academica.sqlite` e cria dois compradores e dois vendedores numa transação. As contas usam o domínio reservado `example.invalid`. Cada palavra-passe aleatória é apresentada uma vez no terminal. O avaliador pode gerar as credenciais na sua máquina ou recebê-las individualmente por canal privado. Usar um gestor de palavras-passe para as guardar e fechar o terminal depois da entrega. Nunca anexar credenciais ao relatório, Git, screenshots ou logs. Não as reutilizar noutros ambientes.
+
+O comando recusa um destino existente, a execução em produção e saída redirecionada. Se as credenciais se perderem, preparar outra cópia limpa do projeto para avaliação. O comando não repõe contas nem promove utilizadores. Para voltar ao modo habitual, parar os processos, definir `$env:ACADEMIC_DEMO = '0'` e voltar a arrancar. Os hashes académicos da Etapa 3 permanecem intactos.
+
+### Isolamento, cópia de segurança e compatibilidade
+
+O servidor usa por omissão `server/db/etapa4.sqlite`, criado vazio na primeira execução. A demonstração usa exclusivamente o ficheiro académico separado. O esquema, as sete tabelas, o catálogo de validação e a versão 2 mantêm-se. Os metadados em memória da sessão dispensam uma tabela adicional. O arranque recusa a versão 1 em vez de a migrar. Os comandos `db:init` e `db:seed` da Etapa 3 continuam a apontar para `premodern.sqlite`. Não são necessários para autenticação.
+
+Para verificar uma base antiga, fechar as aplicações que lhe acedem e confirmar que não há ligações abertas. Abrir a origem com `readonly: true` e `fileMustExist: true` no better-sqlite3. Usar `await db.backup(destino)` para um nome novo numa pasta privada fora do Git e fechar a origem. Guardar esta cópia intacta. Duplicá-la para ensaio, confirmar a versão e o catálogo e executar `initialize` só na duplicação. Conferir os registos das sete tabelas, `integrity_check` e `foreign_key_check` antes de considerar qualquer intervenção na origem. A atualização da base original exige autorização adicional.
+
+### Registo de utilização de IA para o relatório
+
+Na Etapa 4, o Codex apoiou a leitura do enunciado, a análise da cópia SQLite, a implementação da API e dos formulários React, os testes de autenticação e autorização, os ensaios no Edge e a documentação. O ensaio do logout motivou o ajuste da navegação após revogação. Para a defesa, identificar também as alterações e verificações realizadas pessoalmente pelo estudante.
 
 ## Arquitetura e decisões técnicas
 
@@ -74,11 +142,12 @@ client/
     hooks/                Ciclo de vida da consulta
     services/             Pedidos HTTP
     styles/               CSS responsivo
-    context/              Reservado para estado partilhado
+    context/              Sessão partilhada pela navegação e páginas de conta
 server/
   app.js, server.js       Configuração e arranque
   routes/, controllers/   Caminhos HTTP e respostas
-  middleware/             Erros em JSON
+  middleware/             Sessões, permissões, limites e erros em JSON
+  services/               Derivação de hashes e validação de dados
   repositories/           Consultas parametrizadas por entidade
   db/                     Ligação, esquema SQL e dados de demonstração
   test/                   Testes da API e do SQLite
@@ -95,7 +164,9 @@ O npm gere os dois workspaces com um único `package-lock.json`. O concurrently 
 
 O cliente valida ambos os campos e mostra uma mensagem de indisponibilidade se o pedido falhar ou exceder cinco segundos. Para repetir a verificação, recarregar a página. O teste pode importar a aplicação sem abrir a porta 3001 porque o arranque está separado da configuração. O Helmet aplica cabeçalhos de segurança. O Express limita o JSON a 16 KiB e devolve erros uniformes com o campo `error`, sem detalhes internos.
 
-## Base de dados local
+## Base de dados local da Etapa 3 (procedimento separado)
+
+**Atenção:** para a Etapa 4, dispensar os comandos de inicialização e seed abaixo. Executá-los sobre a base de desenvolvimento antiga pode iniciar uma atualização e requer aprovação prévia.
 
 Usar Node.js 26.2.0 x64 no Windows, como na validação. Na raiz de uma cópia nova, executar `npm.cmd ci --ignore-scripts` antes dos comandos seguintes. O driver nativo better-sqlite3 13.2.0 inclui o binário Windows x64 no pacote e carregou SQLite 3.54.1 sem compilação local. Para confirmar a versão do motor após instalar, executar:
 
