@@ -1,0 +1,56 @@
+# Dependências e compilação
+node_modules/
+dist/
+build/
+coverage/
+.vite/
+.vite-temp/
+.cache/
+.npm/
+.eslintcache
+*.tsbuildinfo
+
+# Configuração privada e chaves
+.env
+.env.*
+!.env.example
+.envrc
+.npmrc
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+
+# SQLite, ficheiros auxiliares e exportações
+*.db
+*.db3
+*.sqlite
+*.sqlite3
+*-journal
+*-wal
+*-shm
+*.dump
+*.bak
+
+# Dados locais e registos
+uploads/
+logs/
+*.log
+*.log.*
+tmp/
+temp/
+*.tmp
+*.swp
+*~
+
+# Editor e sistema operativo
+.vscode/
+*.code-workspace
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Enunciado académico local
+/ProjetoFinal_loja_online_Fullstack.pdf
