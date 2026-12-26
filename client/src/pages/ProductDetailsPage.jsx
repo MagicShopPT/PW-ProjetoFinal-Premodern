@@ -3,6 +3,7 @@ import { useResource } from '../hooks/useResource'
 import { catalog } from '../services/products'
 import { Availability, Price, RequestError } from '../components/ProductInfo'
 import ProductVisual from '../components/ProductVisual'
+import { AddProduct } from '../context/CartContext'
 
 export default function ProductDetailsPage() {
   const { id } = useParams()
@@ -28,6 +29,7 @@ export default function ProductDetailsPage() {
               <dt>Stock disponível</dt><dd>{product.stock}</dd>
               <dt>Vendedor</dt><dd>{product.sellerName}</dd>
             </dl>
+            <AddProduct product={product} />
           </div>
         </div>
       )}

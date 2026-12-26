@@ -1,0 +1,50 @@
+header nav { flex-wrap: wrap; justify-content: flex-end; gap: .5rem 1.15rem; }
+.add-article { margin-block: .8rem; }
+.add-article p { margin-top: .65rem; }
+.add-article a { color: var(--rust); text-decoration: underline; }
+.purchase { max-width: 960px; overflow-wrap: anywhere; }
+.purchase h1 { margin-block: .75rem 1rem; }
+.purchase .shop-button { display: inline-block; text-decoration: none; text-align: center; }
+.purchase-lines, .order-list { list-style: none; margin: 2rem 0 1rem; padding: 0; }
+.purchase-lines li, .order-list a, .purchase-links, .line-actions, .line-actions form {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+.purchase-lines li, .order-list a {
+  border-top: 1px solid #cbbda4;
+  padding: 1.2rem 0;
+}
+.purchase-lines li:last-child, .order-list li:last-child { border-bottom: 1px solid #cbbda4; }
+.purchase-lines .article-picture { width: 5rem; }
+.purchase-lines .placeholder span { display: none; }
+.line-title, .order-list a strong { flex: 1 1 11rem; min-width: 0; }
+.line-title p, .address { margin-top: .5rem; }
+.line-actions label { display: grid; gap: .25rem; font-size: .9rem; }
+.line-actions input { max-width: 5.2rem; }
+.line-actions form { align-items: end; }
+.line-actions button { min-height: 44px; }
+.order-total { text-align: right; font-weight: 600; margin-bottom: 2rem; }
+.order-total .article-price { margin-left: .6rem; font-size: 1.5rem; }
+.purchase-links { justify-content: space-between; margin-top: 1.4rem; }
+.delivery { display: grid; gap: .8rem; margin-top: 2rem; padding: 1.4rem; background: #efe3cd; }
+.delivery .shop-button { justify-self: start; }
+.delivery .review-price { display: flex; align-items: center; gap: .75rem; font-weight: 600; }
+.delivery .review-price input { width: 1.3rem; height: 1.3rem; flex: none; accent-color: var(--rust); }
+.delivery input { width: 100%; min-width: 0; }
+.receipt { margin-top: 1.4rem; padding: 1rem; color: #284619; background: #e2ead6; }
+@media (max-width: 1050px) {
+  header .wrap { flex-direction: column; padding-block: .8rem; }
+  header nav { justify-content: center; }
+}
+@media (max-width: 680px) {
+  .purchase-lines .article-picture { width: 3.5rem; }
+  .purchase-lines li, .order-list a { gap: .75rem; }
+  .line-actions { flex-basis: 100%; justify-content: space-between; order: 1; }
+  .order-list a strong { flex-basis: 100%; }
+  .purchase-links { align-items: stretch; flex-direction: column; }
+  .purchase-links a { text-align: center; }
+  .product-grid .shop-button { width: 100%; padding-inline: .5rem; }
+  .delivery { padding: .8rem; }
+}

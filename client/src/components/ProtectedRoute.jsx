@@ -6,7 +6,9 @@ export default function ProtectedRoute({ role }) {
   if (loading) return <p role="status" className="wrap">A verificar a sessão…</p>
   if (!user && warning) return null
   if (user && role && user.role !== role) {
-    return <p className="wrap shop-message" role="alert">Área reservada a vendedores.</p>
+    return <p className="wrap shop-message" role="alert">
+      {role === 'buyer' ? 'Área reservada a compradores.' : 'Área reservada a vendedores.'}
+    </p>
   }
   return user ? <Outlet /> : <Navigate to="/entrar" replace />
 }
