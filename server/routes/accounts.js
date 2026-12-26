@@ -1,6 +1,7 @@
 import { Router } from 'express'
+import { protectWrites } from '../middleware/protectWrites.js'
 import { limitAttempts } from '../middleware/attempts.js'
-import { cleanEmail, cleanName, validBody, validPassword } from '../services/accountValidation.js'
+import { cleanEmail, cleanName, validPassword } from '../services/accountValidation.js'
 import { hashPassword, verifyPassword } from '../services/passwords.js'
 import { credentialsByEmail, findById, insertBuyer, updateNames } from '../repositories/usersRepository.js'
 
@@ -10,18 +11,7 @@ export function accountRoutes(options) {
   const byIp = limitAttempts(30, req => req.ip, now)
   const byEmail = limitAttempts(5, req => cleanEmail(req.body?.email), now)
 
-  router.use(['/auth', '/users'], (req, res, next) => {
-    res.set('Cache-Control', 'no-store')
-    if (['GET', 'HEAD'].includes(req.method)) return next()
-    // Origem exata e cabeçalho que um formulário de outra origem não consegue enviar.
-    if (!origin || req.get('Origin') !== origin || req.get('X-PW-Request') !== '1') {
-      return res.status(403).json({ error: 'Origem ou cabeçalho do pedido inválido.' })
-    }
-    if (!req.is('application/json') || !validBody(req.body)) {
-      return res.status(400).json({ error: 'Envie um objeto JSON.' })
-    }
-    next()
-  })
+  router.use(['/auth', '/users'], protectWrites(origin))
 
   router.post('/auth/register', byIp, async (req, res) => {
     const firstName = cleanName(req.body.firstName)

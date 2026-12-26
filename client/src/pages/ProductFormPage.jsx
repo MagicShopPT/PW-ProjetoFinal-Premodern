@@ -1,0 +1,108 @@
+import { useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router'
+import { useAuth } from '../context/AuthContext'
+import { catalog } from '../services/products'
+import { useResource } from '../hooks/useResource'
+import { RequestError } from '../components/ProductInfo'
+import ProductVisual from '../components/ProductVisual'
+
+async function formData(id) {
+  const [options, detail] = await Promise.all([catalog.options(), id && catalog.detail(id, true)])
+  return { ...options, product: detail?.product }
+}
+
+export default function ProductFormPage() {
+  const { id } = useParams()
+  const { data, loading, error, retry } = useResource(formData, id || '')
+  return (
+    <section className="wrap shop">
+      <Link to="/vendedor/produtos" className="return-link">← Os meus produtos</Link>
+      <h1>{id ? 'Editar produto' : 'Criar produto'}</h1>
+      {loading && <p role="status">A preparar o formulário…</p>}
+      {error && <RequestError error={error} retry={retry} />}
+      {data && (data.categories.length
+        ? <ProductForm key={id || 'novo'} {...data} />
+        : <p role="status">Ainda não há categorias disponíveis. Contacte o responsável pela loja.</p>)}
+    </section>
+  )
+}
+
+function ProductForm({ categories, images, product }) {
+  const navigate = useNavigate()
+  const { setUser } = useAuth()
+  const [imagePath, setImagePath] = useState(product?.imagePath || '')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
+
+  async function save(event) {
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+    const fields = {
+      name: form.get('name'),
+      description: form.get('description'),
+      categoryId: Number(form.get('categoryId')),
+      stock: Number(form.get('stock')),
+      price: form.get('price'),
+      imagePath: imagePath || null,
+    }
+    setBusy(true)
+    setError(null)
+    try {
+      if (product) await catalog.edit(product.id, fields)
+      else await catalog.create(fields)
+      const message = product ? 'Produto atualizado.' : 'Produto publicado no catálogo.'
+      navigate('/vendedor/produtos', { replace: true, state: { message } })
+    } catch (error) {
+      if (error.status === 401) setUser(null)
+      setError(error)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form className="product-form" onSubmit={save} aria-busy={busy}>
+      <fieldset disabled={busy}>
+        <legend>Todos os campos são obrigatórios, exceto a imagem.</legend>
+        <label>Nome do produto
+          <input name="name" required maxLength={120} defaultValue={product?.name} />
+        </label>
+        <label>Descrição
+          <textarea name="description" rows={5} required maxLength={3000} defaultValue={product?.description} />
+        </label>
+        <label>Categoria
+          <select name="categoryId" defaultValue={product?.categoryId ?? ''} required>
+            <option value="">Escolher categoria</option>
+            {categories.map(option => <option value={option.id} key={option.id}>{option.name}</option>)}
+          </select>
+        </label>
+        <div className="product-numbers">
+          <label>Preço (€)
+            <input name="price" inputMode="decimal" required placeholder="19,90" maxLength={10}
+              pattern="[0-9]{1,7}([.,][0-9]{1,2})?" title="Exemplo: 19,90"
+              defaultValue={product && (product.priceCents / 100).toFixed(2).replace('.', ',')} />
+          </label>
+          <label>Stock
+            <input name="stock" type="number" min={0} step={1} max={1000000} required defaultValue={product?.stock} />
+          </label>
+        </div>
+        <label>Imagem (opcional)
+          <select value={imagePath} onChange={event => setImagePath(event.target.value)}>
+            <option value="">Imagem de substituição</option>
+            {Object.entries(images).map(([key, name]) => <option value={key} key={key}>{name}</option>)}
+          </select>
+        </label>
+        {error && <RequestError error={error} />}
+        <div className="seller-actions">
+          <button type="submit" className="shop-button">{busy ? 'A guardar…' : 'Guardar produto'}</button>
+          <Link to="/vendedor/produtos">Cancelar</Link>
+        </div>
+      </fieldset>
+      <aside>
+        <h2>Pré-visualização</h2>
+        <ProductVisual product={{ name: images[imagePath], imagePath }} />
+        {product && <p>{product.isActive ? 'Produto ativo.' : 'Este produto continuará inativo após a edição.'}</p>}
+      </aside>
+    </form>
+  )
+}
