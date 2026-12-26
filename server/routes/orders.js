@@ -25,6 +25,7 @@ export function orderRoutes({ db, origin, sessions }) {
   router.get('/orders/:id', buyer, controller.detail)
   router.get('/seller/orders', seller, controller.list)
   router.get('/seller/orders/:id', seller, controller.detail)
+  router.patch('/seller/orders/:id/status', seller, controller.updateStatus)
 
   router.use((error, req, res, next) => {
     if (error instanceof OrderError || error instanceof ProductError) {

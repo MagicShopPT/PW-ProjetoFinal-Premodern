@@ -15,7 +15,7 @@ Desenvolver de raiz uma loja online de acordo com o enunciado `ProjetoFinal_loja
 
 ## Estado atual
 
-**Etapa 6 em validação local.** O catálogo é público. Os compradores podem gerir o carrinho, simular uma compra e consultar as suas encomendas. Os vendedores gerem os seus artigos e consultam as respetivas vendas.
+**Etapa 7 em validação local.** O catálogo inclui avaliações públicas de compras não canceladas. Os compradores podem gerir favoritos e avaliações. Os vendedores podem carregar imagens e gerir os estados das encomendas que lhes pertencem integralmente.
 
 ## Executar no Windows
 
@@ -45,7 +45,22 @@ Invoke-RestMethod http://127.0.0.1:5173/api/health
 
 Ambos devem apresentar `status` igual a `ok` e `service` igual a `premodern-api`.
 
-O comando `ci --ignore-scripts` usa as versões do ficheiro de bloqueio e omite scripts de instalação. O arranque, o build, os testes e o lint foram verificados assim no Windows. Se o ficheiro de bloqueio mudar, repetir estas verificações, pois uma nova dependência pode exigir um script de instalação.
+### Instalação limpa no Windows e módulos nativos
+
+O procedimento oficial validado neste projeto é `npm.cmd ci --ignore-scripts` no Windows x64, com Node.js **26.2.0**, npm **11.13.0** e o `package-lock.json` da Etapa 7. Executar na raiz de uma cópia nova, preservando o ficheiro de bloqueio e as dependências opcionais de plataforma. O npm instala as versões bloqueadas e omite os scripts de ciclo de vida da instalação. Os comandos explícitos de teste, lint e build continuam disponíveis.
+
+No mesmo ambiente, **`npm.cmd ci` sem opções falhou**. O npm tentou executar `node-gyp rebuild` para `better-sqlite3@13.2.0` e terminou com código 1 porque não encontrou uma instalação compatível do Visual Studio com as ferramentas C++. O projeto já utilizava este driver antes da Etapa 7.
+
+Tanto `better-sqlite3` como `sharp@0.35.6` utilizam código nativo. A instalação isolada com scripts desativados funcionou com os binários distribuídos para este ambiente pelo npm, sem reutilizar a pasta `node_modules` original nem copiar binários manualmente. A disponibilidade destes binários varia com o sistema operativo, arquitetura e versão do Node. Noutro ambiente pode ser necessário compilar com uma cadeia C++ compatível. Repetir a validação se o ambiente ou o lockfile mudar.
+
+Para testar os dois módulos a partir da raiz, no PowerShell, executar os comandos seguintes. O primeiro escreve e lê apenas em SQLite em memória. O segundo cria um JPEG sintético, converte-o em WebP e lê as dimensões do resultado.
+
+```powershell
+node -e "const db=require('better-sqlite3')(':memory:');db.exec('CREATE TABLE demo (name TEXT)');db.prepare('INSERT INTO demo VALUES (?)').run('Teste');console.log(db.prepare('SELECT name FROM demo').pluck().get());db.close()"
+node -e "const sharp=require('sharp');console.log(sharp.versions.sharp);sharp({create:{width:12,height:8,channels:3,background:'orange'}}).jpeg().toBuffer().then(b=>sharp(b).webp().toBuffer()).then(b=>sharp(b).metadata()).then(m=>console.log(m.format,m.width,m.height))"
+```
+
+Resultados esperados: `Teste`, versão `0.35.6` e `webp 12 8`. A seguir executar os comandos da secção de verificação na raiz.
 
 ### Configuração do servidor
 
@@ -64,6 +79,68 @@ npm.cmd ls --depth=0
 ```
 
 O teste usa o executor nativo do Node e inicia o Express numa porta local atribuída pelo sistema. O build gera `client/dist/`. O proxy só funciona durante o desenvolvimento. Para servir o build, o alojamento terá de encaminhar `/api` para o Express e as rotas do cliente para `index.html`.
+
+## Etapa 7 — funcionalidades avançadas
+
+### Relação com o enunciado
+
+A secção 4.2 apresenta sugestões e a secção 4.3 pede pelo menos três funcionalidades avançadas num projeto individual. As cinco opções escolhidas são avaliações com média, favoritos, gestão de estados pelo vendedor, envio de imagens para o servidor e testes automatizados. As secções 4.2 e 8.3 distinguem a implementação da atribuição da bonificação. A escolha de biblioteca e os limites seguintes são decisões do projeto.
+
+### Avaliações e favoritos
+
+| Pedido a partir de `/api` | Acesso e finalidade |
+| --- | --- |
+| `GET /products/:id/reviews` | Público. Média, contagem e avaliações de um artigo ativo. |
+| `GET /products/:id/reviews/me` | Comprador. Devolve a elegibilidade e a sua avaliação, se existir. |
+| `PUT /products/:id/reviews/me` | Comprador com compra não cancelada. Exemplo: `{"rating":4,"comment":"Boa apresentação."}`. |
+| `DELETE /products/:id/reviews/me` | Comprador. Remove apenas a avaliação própria. |
+| `GET /favorites` | Comprador. Lista pessoal guardada no SQLite. |
+| `PUT /favorites/:id`, `DELETE /favorites/:id` | Comprador. Guardar ou remover pelo identificador do produto. |
+
+Enviar `{}` nos PUT de favoritos e nos DELETE. Os pedidos de escrita seguem as regras de origem, sessão e cabeçalho CSRF indicadas na Etapa 6. O servidor retira a identidade da sessão e o produto do caminho. A lista pública apresenta apenas o primeiro nome, a data de criação, as estrelas e o comentário. A nota é inteira de 1 a 5, com texto simples opcional até 600 caracteres, apresentado como texto React. Sem notas, a média é `null`.
+
+A escolha de aceitar qualquer encomenda não cancelada decorre do pedido da etapa. Uma consulta EXISTS verifica a presença do produto no histórico do comprador, mesmo antes da entrega. A chave única do par impede duplicações. O PUT cria ou atualiza a mesma avaliação, conservando a data original. Se a última compra válida for cancelada, o comentário deixa de contar e de aparecer publicamente. Continua guardado até ser eliminado pelo autor ou voltar a existir uma compra válida. O vendedor não pode avaliar.
+
+Os favoritos pertencem à conta e mantêm-se depois de sair ou reiniciar a API com a mesma base. A chave composta torna as escritas repetíveis. Produtos sem stock continuam identificados como esgotados. Para um produto desativado a lista dá apenas a referência existente e o sinal de indisponibilidade, com opção de retirar. Uma eliminação física remove o favorito por cascata. Marcar um coração não mexe no carrinho nem reserva stock.
+
+### Estados das encomendas
+
+O vendedor consulta o detalhe em `GET /api/seller/orders/:id` e recebe a lista de transições permitidas. O pedido `PATCH /api/seller/orders/:id/status` aceita unicamente o estado pretendido, por exemplo `{"status":"processing"}`. O comprador consulta o resultado em `GET /api/orders` e `GET /api/orders/:id`.
+
+| Estado atual | Destinos permitidos numa encomenda só desse vendedor |
+| --- | --- |
+| Pendente (`pending`) | Em preparação (`processing`) ou Cancelada (`cancelled`) |
+| Em preparação (`processing`) | Enviada (`shipped`) |
+| Enviada (`shipped`) | Entregue (`delivered`) |
+| Entregue (`delivered`) | Nenhum |
+| Cancelada (`cancelled`) | Nenhum |
+
+O checkout começa em pendente. Uma encomenda com vários vendedores guarda um único estado em `orders`. Permitir que um vendedor alterasse esse estado também mudaria a venda dos restantes. Por isso, todos têm apenas consulta da sua parte. O teste de propriedade conta vendedores sobre todas as linhas históricas antes de autorizar a transição. Não há novo perfil nem estado por linha.
+
+O serviço inicia uma transação imediata, valida o perfil e a propriedade e exige que a escrita condicional altere uma única encomenda no estado de origem. O cancelamento só é permitido a partir de pendente. Repõe as quantidades agrupadas pelo produto original sem reativar artigos nem ultrapassar 1 000 000 unidades por produto. Se uma reposição falhar, tudo reverte. Uma segunda tentativa de cancelamento encontra um estado terminal e devolve 409. As linhas, o total e o comprador ficam intactos. Estado desconhecido devolve 400, encomenda alheia 404 e tentativa unilateral numa venda conjunta 403.
+
+### Imagens de vendedor
+
+- `POST /api/seller/products/with-image` cria o produto com uma imagem. `PUT /api/seller/products/:id/image` substitui a imagem de um produto do vendedor. O pedido é JSON com `fields` (campos normais do produto, sem `imagePath`) e `file` (nome em `name`, tipo MIME em `type`, base64 canónico sem prefixo em `content`). Na substituição, `fields` pode ser `{}`. O transporte em JSON facilita reutilizar a API sem um parser multipart. Implica cerca de um terço de tamanho adicional em trânsito.
+- Só estas rotas admitem até 7 MiB de JSON, após autenticação, perfil, origem e cabeçalho. A aplicação limita a dois pedidos de processamento de imagem em simultâneo. O limite habitual dos restantes pedidos continua em 16 KiB.
+- Aceita uma imagem estática por artigo, até 5 MB (5 000 000 bytes), 4096 px por lado e 12 megapíxeis. Nome simples com extensão .jpg, .jpeg, .png ou .webp, sem caminhos ou extensões duplas. Verifica tipo declarado, assinatura, limites e descodificação real. A pré-visualização no cliente é provisória.
+- O servidor usa [sharp](https://sharp.pixelplumbing.com/) 0.35.6 (Apache-2.0, Node a partir de 20.9.0) para rodar segundo a orientação, limitar a 1200 px por lado sem ampliar e recodificar em WebP. Os testes usam imagens sintéticas com EXIF e verificam a saída sem EXIF, ICC ou XMP. As nove ilustrações locais e a substituição permanecem disponíveis.
+- O servidor cria um nome aleatório de 128 bits e abre um ficheiro novo em `server/uploads/`, excluído pelo Git. O campo existente `products.image_path` contém uma referência interna. O cliente nunca pode indicar um caminho de servidor ou um URL externo. A edição pode manter a imagem ao omitir o campo, escolher uma das chaves locais ou usar `PATCH /api/products/:id` com `{"imagePath":null}`.
+- `GET /api/product-images/:name` exige o formato interno de 32 dígitos hexadecimais minúsculos e extensão .webp, uma referência num produto publicado e um ficheiro regular. A resposta é `image/webp`, com `nosniff`. Não existe exposição estática da pasta. Um produto inativo deixa de disponibilizar a sua imagem exclusiva publicamente.
+- A escrita exclusiva precede a mudança de referência e só após o commit se tenta remover a anterior. Em caso de erro a nova imagem sem referência é retirada. Cada limpeza verifica referências de todos os produtos, incluindo inativos. Uma falha de energia ou do sistema de ficheiros pode deixar um órfão. Para manutenção, parar a API, salvaguardar a pasta e a base correspondente, comparar os nomes internos com `SELECT DISTINCT image_path FROM products WHERE image_path IS NOT NULL` e rever manualmente os ficheiros sem correspondência antes de os retirar. Nunca apagar a pasta em bloco. A demonstração pressupõe uma instância com disco local persistente. O controlo de concorrência é local ao processo e não substitui quotas de disco.
+- A plataforma usa a mesma pasta para o catálogo local e a demonstração por omissão. Evitar executar instâncias com bases distintas sobre a mesma pasta. Os testes injetam uma pasta temporária exclusiva.
+
+- `GET /api/seller/products/:id/image` exige o vendedor proprietário e permite a pré-visualização de referências carregadas mesmo quando o produto está inativo.
+
+### Demonstração e validação
+
+1. Seguir as instruções de demonstração académica da Etapa 5 com os dados fictícios isolados. Os comandos anteriores de instalação devem incluir dependências opcionais de plataforma para o sharp. Confirmar com `node -p "require('sharp').versions.sharp"`. Usar apenas as credenciais geradas localmente, em perfis de navegador diferentes.
+2. Como comprador, escolher o coração no catálogo. Abrir **Favoritos**, terminar sessão e voltar a entrar. Seguir a ligação para os detalhes, retirar dos favoritos e experimentar adicionar ao carrinho em separado.
+3. Simular a compra de um artigo. Nos detalhes selecionar as estrelas com Tab e as setas, guardar um comentário fictício, editar e apagar. Abrir a página pública e confirmar a média. Comparar com uma conta sem compra.
+4. Como vendedor, abrir **Vendas** e selecionar a encomenda. Confirmar uma transição e consultar o histórico do comprador. Numa nova encomenda pendente de vendedor único, testar o cancelamento e conferir o stock. Comprar artigos de dois vendedores numa só encomenda para demonstrar o bloqueio por ambos.
+5. Editar um artigo próprio ou criar um novo. Selecionar uma imagem de utilização autorizada, observar a pré-visualização e guardar. Conferir os detalhes públicos, substituir a imagem e regressar à galeria local. Experimentar um formato proibido. Preservar os direitos das imagens e evitar dados reais.
+6. Executar `npm.cmd test -w server -- test/advanced.test.js`, `npm.cmd test`, `npm.cmd run lint`, `npm.cmd run build` e `npm.cmd audit --audit-level=high`. Os ensaios usam SQLite isolado e ficheiros fictícios temporários. O esquema, os triggers e a versão permanecem os da Etapa 3.
+7. Registo para a defesa: o Codex apoiou a leitura do enunciado, a comparação das opções de estados para encomendas mistas, a implementação em JavaScript e SQL, os ensaios HTTP e automatizados no Edge e a documentação. Os dados e imagens dos testes são sintéticos. Distinguir esta assistência da implementação e validação pessoal demonstradas pelo estudante.
 
 ## Etapa 6 — carrinho, compra simulada e histórico (RF8–RF10)
 
@@ -186,8 +263,8 @@ A resposta inclui `priceCents` igual a 1990. Para esgotar um artigo, enviar `{"s
 - O servidor associa `recent` (predefinição), `name`, `price_asc` e `price_desc` a expressões SQL fixas. O identificador desempata os resultados. A contagem e a página partilham a mesma transação de leitura. LIMIT e OFFSET usam `limit` (1–48, por omissão 6) e `page` (1–100000, por omissão 1). Uma página além do fim devolve a lista vazia.
 - O servidor aceita preço em texto entre 0 e 9999999,99 euros, com ponto ou vírgula e até duas casas decimais. Converte as partes inteiras em cêntimos sem arredondar frações binárias. Valida nome (1–120 caracteres), descrição (1–3000), categoria existente e stock inteiro (0–1000000).
 - A sessão fornece o proprietário. A API exige o perfil de vendedor e restringe o SQL ao proprietário (404 para artigo alheio). Desativar é reversível. Eliminar sem histórico é definitivo. Com linhas de encomenda, DELETE desativa dentro de uma transação de escrita imediata que evita alterações concorrentes entre a verificação e a decisão. Mantêm-se as chaves estrangeiras e os triggers históricos.
-- O formulário aceita uma chave de ilustração da lista fechada ou `null`. O cliente mostra uma das nove posições de `artigos.png` ou uma imagem de substituição. Referências antigas desconhecidas recebem a substituição. Não há pedidos a URLs fornecidos por utilizadores.
-- A gestão de categorias e o carregamento de ficheiros ficam fora desta etapa. A Etapa 6 acrescenta o carrinho e a compra simulada. Pagamentos, avaliações e favoritos continuam por implementar.
+- Na Etapa 5, o formulário aceita uma chave de ilustração da lista fechada ou `null`. O cliente mostra uma das nove posições de `artigos.png` ou uma imagem de substituição. Referências antigas desconhecidas recebem a substituição. Não há pedidos a URLs fornecidos por utilizadores.
+- A seleção local da Etapa 5 coexiste com as imagens enviadas na Etapa 7. A compra continua simulada.
 - Para o relatório académico, registar o apoio do Codex no desenvolvimento e validação e a geração da ilustração local por IA para a demonstração. Distinguir os ensaios automatizados no Edge da revisão pessoal pelo estudante.
 
 ## Etapa 4 — contas e permissões

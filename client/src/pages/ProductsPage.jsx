@@ -1,3 +1,4 @@
+import { FavoriteButton } from '../context/FavoritesContext'
 import { Link, useSearchParams } from 'react-router'
 import { useResource } from '../hooks/useResource'
 import { catalog } from '../services/products'
@@ -69,6 +70,7 @@ export default function ProductsPage() {
                     <Availability product={product} />
                   </div>
                 </Link>
+                <FavoriteButton product={product} />
                 <AddProduct product={product} />
               </article>
             ))}
