@@ -5,6 +5,9 @@ export function notFound(req, res) {
 // O Express identifica o middleware de erros pelos quatro parâmetros.
 export function handleError(error, req, res, _next) {
   if (res.headersSent) return _next(error)
+  if (error.status === 415) {
+    return res.status(415).json({ error: 'Formato do pedido não suportado.' })
+  }
   if (error.status === 413) {
     return res.status(413).json({ error: 'Pedido demasiado grande.' })
   }
