@@ -4,9 +4,9 @@ import { protectWrites } from '../middleware/protectWrites.js'
 import { productController } from '../controllers/products.js'
 import { ProductError } from '../services/productValidation.js'
 
-export function productRoutes({ db, origin, sessions }) {
+export function productRoutes({ db, origin, sessions, uploadDir }) {
   const router = Router()
-  const controller = productController(db)
+  const controller = productController(db, uploadDir)
   const seller = [sessions.requireUser, requireRole('seller'), protectWrites(origin)]
 
   router.get('/categories', controller.categories)

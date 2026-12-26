@@ -1,5 +1,5 @@
 import { orderHistory, visibleLines } from '../repositories/ordersRepository.js'
-import { changeCart, checkout, readCart, OrderError } from '../services/orders.js'
+import { sellerOptions, changeStatus, changeCart, checkout, readCart, OrderError } from '../services/orders.js'
 import { positiveId } from '../services/productValidation.js'
 
 export function orderController(db) {
@@ -25,8 +25,13 @@ export function orderController(db) {
     const id = positiveId(req.params.id)
     const [order] = orderHistory(db, req.user, id)
     if (!order) throw new OrderError('Encomenda não encontrada.', 404)
-    res.json({ order: { ...order, items: visibleLines(db, req.user, id) } })
+    const options = req.user.role === 'seller' ? sellerOptions(db, id, req.user.id) : {}
+    res.json({ transitions: options.transitions, mixed: options.mixed, order: { ...order, items: visibleLines(db, req.user, id) } })
   }
 
-  return { cart, change, confirm, list, detail }
+  function updateStatus(req, res) {
+    res.json(changeStatus(db, positiveId(req.params.id), req.user.id, req.body))
+  }
+
+  return { cart, change, confirm, list, detail, updateStatus }
 }

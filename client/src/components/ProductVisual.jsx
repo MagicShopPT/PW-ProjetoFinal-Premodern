@@ -2,7 +2,14 @@
 // Uma referência da base nunca é utilizada como URL.
 const tiles = ['t-shirt-preta', 'bone-bordo', 'playmat', 'gorro-verde', 'pin', 'patch', 't-shirt-cru', 'bone-preto', 'gorro-bordo']
 
-export default function ProductVisual({ product }) {
+export default function ProductVisual({ product, eager = false }) {
+  if (/^[0-9a-f]{32}\.webp$/.test(product.imagePath)) {
+    const source = product.isActive === false
+      ? '/api/seller/products/' + product.id + '/image'
+      : '/api/product-images/' + product.imagePath
+    return <img className="article-picture uploaded" src={source}
+      alt={'Imagem de ' + product.name} loading={eager ? 'eager' : 'lazy'} />
+  }
   const tile = tiles.indexOf(product.imagePath)
   if (tile < 0) {
     return (

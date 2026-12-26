@@ -15,6 +15,7 @@ export default function Navigation() {
           {user.role === 'seller' && <span className="seller-mark">Vendedor</span>}
           <NavLink to="/perfil">Perfil</NavLink>
           {user.role === 'buyer' && <>
+            <NavLink to="/favoritos">Favoritos</NavLink>
             <NavLink to="/carrinho">Carrinho{count !== undefined && ' (' + count + ')'}</NavLink>
             <NavLink to="/encomendas">Encomendas</NavLink>
           </>}

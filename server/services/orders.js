@@ -1,3 +1,4 @@
+import { isUpload } from './imageReference.js'
 import { randomUUID, createHash } from 'node:crypto'
 import * as orders from '../repositories/ordersRepository.js'
 import { images } from './productValidation.js'
@@ -64,7 +65,7 @@ export function readCart(db, session) {
       productId, quantity: line.quantity, name: product?.name ?? 'Artigo indisponível',
       stock: product?.stock ?? 0, priceCents, subtotalCents,
       previousPriceCents: product && line.initialPrice !== priceCents ? line.initialPrice : null,
-      imagePath: images.has(product?.imagePath) ? product.imagePath : null,
+      imagePath: images.has(product?.imagePath) || isUpload(product?.imagePath) ? product.imagePath : null,
       available: Boolean(product && product.stock >= line.quantity),
     })
   }
@@ -149,4 +150,36 @@ export function checkout(db, session, body) {
   session.lastOrder = { version: cart.version, fingerprint, order }
   delete session.cart
   return { order, replay: false }
+}
+
+const transitions = new Map([
+  ['pending', ['processing', 'cancelled']],
+  ['processing', ['shipped']],
+  ['shipped', ['delivered']],
+  ['delivered', []],
+  ['cancelled', []],
+])
+
+export function sellerOptions(db, id, sellerId) {
+  const order = orders.saleScope(db, id, sellerId)
+  if (!order) throw new OrderError('Encomenda não encontrada.', 404)
+  const mixed = order.vendors > 1
+  return { mixed, status: order.status, transitions: mixed ? [] : transitions.get(order.status) }
+}
+
+export function changeStatus(db, id, sellerId, body) {
+  checkFields(body, ['status'])
+  if (!transitions.has(body.status)) throw new OrderError('Estado desconhecido.')
+  return db.transaction(() => {
+    const options = sellerOptions(db, id, sellerId)
+    if (options.mixed) throw new OrderError('Uma venda partilhada é apenas de consulta.', 403)
+    const current = options.status
+    if (!options.transitions.includes(body.status) || orders.advanceOrder(db, id, current, body.status) !== 1) {
+      throw new OrderError('Transição indisponível. Consulte o estado atual.', 409)
+    }
+    if (body.status === 'cancelled' && !orders.restoreStock(db, id, sellerId)) {
+      throw new OrderError('Não foi possível repor o stock dentro do limite de 1 000 000 unidades.', 409)
+    }
+    return { status: body.status }
+  }).immediate()
 }

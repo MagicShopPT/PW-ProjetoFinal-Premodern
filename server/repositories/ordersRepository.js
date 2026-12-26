@@ -59,3 +59,34 @@ export function ordersForSeller(db, sellerId) {
     WHERE i.seller_id = ? ORDER BY o.created_at DESC, o.id DESC
   `).all(sellerId)
 }
+
+export function saleScope(db, id, sellerId) {
+  return db.prepare(`
+    SELECT o.status, COUNT(DISTINCT i.seller_id) AS vendors
+    FROM orders o JOIN order_items i ON i.order_id = o.id
+    WHERE o.id = ?
+    GROUP BY o.id HAVING SUM(i.seller_id = ?) > 0
+  `).get(id, sellerId)
+}
+
+export function advanceOrder(db, id, current, target) {
+  return db.prepare(`
+    UPDATE orders SET status = ?, updated_at = CURRENT_TIMESTAMP
+    WHERE id = ? AND status = ?
+  `).run(target, id, current).changes
+}
+
+export function restoreStock(db, id, sellerId) {
+  const quantities = db.prepare(`
+    SELECT product_id, SUM(quantity) AS units FROM order_items
+    WHERE order_id = ? AND seller_id = ? GROUP BY product_id
+  `).all(id, sellerId)
+  const restore = db.prepare(`
+    UPDATE products SET stock = stock + ?, updated_at = CURRENT_TIMESTAMP
+    WHERE id = ? AND seller_id = ? AND stock <= 1000000 - ?
+  `)
+  for (const { product_id, units } of quantities) {
+    if (restore.run(units, product_id, sellerId, units).changes !== 1) return false
+  }
+  return quantities.length > 0
+}

@@ -1,3 +1,4 @@
+import { isUpload } from './imageReference.js'
 import * as products from '../repositories/productsRepository.js'
 import { productFields, ProductError, images } from './productValidation.js'
 
@@ -13,17 +14,19 @@ export function sellerProduct(db, id, sellerId) {
   return product
 }
 
-export function createProduct(db, sellerId, body) {
+export function createProduct(db, sellerId, body, upload) {
   const fields = productFields(body)
+  if (upload) fields.imagePath = upload
   checkCategory(db, fields.categoryId)
   const id = products.insertProduct(db, { ...fields, sellerId })
   return sellerProduct(db, id, sellerId)
 }
 
-export function editProduct(db, id, sellerId, body) {
+export function editProduct(db, id, sellerId, body, upload) {
   return db.transaction(() => {
     const current = sellerProduct(db, id, sellerId)
-    const changes = productFields(body, true)
+    const changes = upload && !Object.keys(body).length ? {} : productFields(body, true)
+    if (upload) changes.imagePath = upload
     checkCategory(db, changes.categoryId)
     products.updateProduct(db, id, sellerId, { ...current, ...changes })
     return sellerProduct(db, id, sellerId)
@@ -48,7 +51,7 @@ export function deleteProduct(db, id, sellerId) {
 export function presentProduct(row) {
   const product = {
     ...row,
-    imagePath: images.has(row.imagePath) ? row.imagePath : null,
+    imagePath: images.has(row.imagePath) || isUpload(row.imagePath) ? row.imagePath : null,
     available: row.stock > 0 && row.isActive !== 0,
   }
   if ('isActive' in row) product.isActive = Boolean(row.isActive)

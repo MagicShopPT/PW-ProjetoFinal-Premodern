@@ -1,9 +1,10 @@
+import { removeUnused, uploadDirectory } from '../services/productImages.js'
 import { listCategories } from '../repositories/categoriesRepository.js'
 import { pageOfProducts, publicProduct } from '../repositories/productsRepository.js'
 import { images, positiveId, productQuery, ProductError } from '../services/productValidation.js'
 import { createProduct, editProduct, deleteProduct, sellerProduct, presentProduct } from '../services/products.js'
 
-export function productController(db) {
+export function productController(db, uploadDir = uploadDirectory) {
   function list(req, res) {
     const result = pageOfProducts(db, productQuery(req.query), req.user?.id)
     res.json({ ...result, products: result.products.map(presentProduct) })
@@ -22,12 +23,18 @@ export function productController(db) {
   }
 
   function edit(req, res) {
-    const row = editProduct(db, positiveId(req.params.id), req.user.id, req.body)
+    const id = positiveId(req.params.id)
+    const previous = sellerProduct(db, id, req.user.id).imagePath
+    const row = editProduct(db, id, req.user.id, req.body)
+    if (previous !== row.imagePath) removeUnused(db, uploadDir, previous)
     res.json({ product: presentProduct(row) })
   }
 
   function remove(req, res) {
-    const action = deleteProduct(db, positiveId(req.params.id), req.user.id)
+    const id = positiveId(req.params.id)
+    const previous = sellerProduct(db, id, req.user.id).imagePath
+    const action = deleteProduct(db, id, req.user.id)
+    if (action === 'deleted') removeUnused(db, uploadDir, previous)
     res.json({ action })
   }
 

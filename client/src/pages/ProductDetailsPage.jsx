@@ -1,3 +1,5 @@
+import { FavoriteButton } from '../context/FavoritesContext'
+import Reviews from '../components/Reviews'
 import { Link, useLocation, useParams } from 'react-router'
 import { useResource } from '../hooks/useResource'
 import { catalog } from '../services/products'
@@ -18,7 +20,7 @@ export default function ProductDetailsPage() {
       {error && <RequestError error={error} retry={error.status === 404 ? null : retry} />}
       {product && (
         <div className="product-detail">
-          <ProductVisual product={product} />
+          <ProductVisual eager product={product} />
           <div>
             <p className="label">{product.category}</p>
             <h1>{product.name}</h1>
@@ -29,10 +31,12 @@ export default function ProductDetailsPage() {
               <dt>Stock disponível</dt><dd>{product.stock}</dd>
               <dt>Vendedor</dt><dd>{product.sellerName}</dd>
             </dl>
+            <FavoriteButton product={product} />
             <AddProduct product={product} />
           </div>
         </div>
       )}
+      {product && <Reviews key={product.id} id={product.id} />}
     </section>
   )
 }

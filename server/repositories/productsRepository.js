@@ -99,3 +99,10 @@ export function removeProduct(db, id, sellerId) {
       AND NOT EXISTS (SELECT 1 FROM order_items WHERE product_id = products.id)
   `).run(id, sellerId).changes
 }
+
+export function imageUse(db, reference) {
+  return db.prepare(`
+    SELECT count(*) AS referencesCount, max(is_active) AS published
+    FROM products WHERE image_path = ?
+  `).get(reference)
+}

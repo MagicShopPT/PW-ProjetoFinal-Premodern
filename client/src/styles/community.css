@@ -1,0 +1,30 @@
+.favorite-action { margin-top: .6rem; }
+.favorite-action .heart { display: inline-flex; align-items: center; gap: .45rem; min-height: 44px; }
+.heart span { font-size: 1.65rem; line-height: 1; }
+.heart[aria-pressed=true], .stars { color: var(--rust); font-weight: 700; }
+.favorites-grid, .reviews, .sale-status { margin-top: 2rem; }
+.favorites-grid h2 { margin: 1rem 0 .45rem; }
+.reviews { border-top: 1px solid #cdbfa3; padding-top: 1.5rem; }
+.reviews h2, .sale-status h2 { margin: 0 0 .6rem; font: 1.8rem Georgia, serif; }
+.reviews ul { padding: 0; margin: 1.25rem 0; list-style: none; }
+.reviews li { padding: 1rem 0; border-top: 1px solid #cfbea5; }
+.reviews li p { white-space: pre-wrap; margin: .55rem 0 0; }
+.reviews a { color: var(--rust); }
+.stars { letter-spacing: .12em; }
+.review-form, .sale-status { padding: 1rem; background: #efe3cd; margin-block: 1.25rem; }
+.review-form fieldset { border: 0; margin: 0; min-width: 0; padding: 0; }
+.review-form legend { font-weight: bold; font-size: 1.1rem; }
+.review-form textarea { width: 100%; display: block; margin-block: .4rem 1rem; }
+.rating-input { display: flex; gap: .35rem; margin-block: 1rem; flex-wrap: wrap; }
+.rating-input label { cursor: pointer; display: flex; gap: .25rem; align-items: center; min-height: 44px; }
+.rating-input input { accent-color: var(--rust); margin: 0; }
+.rating-input span { padding: .5rem .3rem; border-radius: .2rem; }
+.rating-input input:checked + span { background: var(--rust); color: white; }
+.sale-status button { margin: .75rem .8rem 0 0; }
+.sale-status p { margin-block: .7rem; }
+.article-picture.uploaded { display: block; object-fit: contain; background: #efe3cd; max-width: 100%; }
+@media (max-width: 650px) {
+  .review-form { padding: .7rem; }
+  .heart { max-width: 100%; }
+  .rating-input { justify-content: space-between; }
+}
