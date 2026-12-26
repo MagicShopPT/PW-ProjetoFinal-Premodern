@@ -4,9 +4,13 @@
   "type": "module",
   "scripts": {
     "dev": "node --watch --env-file-if-exists=.env server.js",
-    "test": "node --test"
+    "test": "node --test",
+    "db:init": "node db/init.js",
+    "db:seed": "node db/seed.js",
+    "test:db": "node --test test/database.test.js"
   },
   "dependencies": {
+    "better-sqlite3": "13.2.0",
     "express": "^5.1.0",
     "helmet": "^8.1.0"
   }
