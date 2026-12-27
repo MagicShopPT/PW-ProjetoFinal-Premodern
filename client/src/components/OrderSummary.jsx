@@ -1,12 +1,14 @@
+import { useState } from 'react'
 import { Price } from './ProductInfo'
 import ProductVisual from './ProductVisual'
 
 function Quantity({ item, actions }) {
   const { busy, update, remove } = actions
   const { productId, name, stock, quantity } = item
+  const [input, setInput] = useState(String(quantity))
   function save(event) {
     event.preventDefault()
-    const value = Number(new FormData(event.currentTarget).get('quantity'))
+    const value = Number(input)
     if (value !== quantity) update(productId, value)
   }
   return (
@@ -15,7 +17,8 @@ function Quantity({ item, actions }) {
         <form onSubmit={save}>
           <label>Quantidade
             <input name="quantity" type="number" aria-label={'Quantidade de ' + name} required
-              key={quantity} min="1" max={Math.min(stock, 99)} step="1" defaultValue={quantity} />
+              min="1" max={Math.min(stock, 99)} step="1" value={input}
+              onChange={event => setInput(event.target.value)} />
           </label>
           <button className="plain-btn" disabled={busy}>Atualizar</button>
         </form>
@@ -44,7 +47,7 @@ export default function OrderSummary({ data, actions }) {
                 {item.priceCents === null ? 'Retire este artigo para continuar.' : 'Stock insuficiente: ' + item.stock + ' disponíveis.'}
               </p>}
             </div>
-            {actions && <Quantity item={item} actions={actions} />}
+            {actions && <Quantity key={item.quantity} item={item} actions={actions} />}
             <strong>{item.priceCents !== null && <Price product={{ priceCents: item.subtotalCents }} />}</strong>
           </li>
         ))}

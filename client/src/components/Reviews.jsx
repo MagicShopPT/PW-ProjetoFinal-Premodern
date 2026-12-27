@@ -35,11 +35,6 @@ function PersonalReview({ id, reload }) {
       setBusy(false)
     }
   }
-  function submit(event) {
-    event.preventDefault()
-    const form = new FormData(event.currentTarget)
-    save({ rating: Number(form.get('rating')), comment: form.get('comment') })
-  }
   const own = data?.review
   return (
     <div>
@@ -49,24 +44,7 @@ function PersonalReview({ id, reload }) {
       <p role="status">{message}</p>
       {data && !data.eligible && <p>Para avaliar, precisa de uma compra não cancelada deste artigo.</p>}
       {data?.eligible && (
-        <form className="review-form" onSubmit={submit}>
-          <fieldset disabled={busy}>
-            <legend>{own ? 'Editar a minha avaliação' : 'Avaliar este produto'}</legend>
-            <div className="rating-input">
-              {[1, 2, 3, 4, 5].map(n => (
-                <label key={n}>
-                  <input type="radio" name="rating" value={n} required defaultChecked={own?.rating === n}
-                    aria-label={n + (n === 1 ? ' estrela' : ' estrelas')} />
-                  <span aria-hidden="true">{n} ★</span>
-                </label>
-              ))}
-            </div>
-            <label>Comentário opcional (até 600 caracteres)
-              <textarea name="comment" rows={3} maxLength={600} defaultValue={own?.comment || ''} />
-            </label>
-            <button type="submit" className="shop-button">{busy ? 'A guardar…' : 'Guardar avaliação'}</button>
-          </fieldset>
-        </form>
+        <ReviewForm own={own} save={save} busy={busy} />
       )}
       {own && <button className="plain-btn" disabled={busy} onClick={() => save(null)}>Eliminar a minha avaliação</button>}
     </div>
@@ -98,5 +76,36 @@ export default function Reviews({ id }) {
       {!user && <Link to="/entrar">Iniciar sessão como comprador para avaliar</Link>}
       {user?.role === 'buyer' && <PersonalReview id={id} reload={retry} />}
     </section>
+  )
+}
+
+function ReviewForm({ own, save, busy }) {
+  const [rating, setRating] = useState(own?.rating ?? null)
+  const [comment, setComment] = useState(own?.comment ?? '')
+  function submit(event) {
+    event.preventDefault()
+    save({ rating, comment })
+  }
+  return (
+    <form className="review-form" onSubmit={submit}>
+      <fieldset disabled={busy}>
+        <legend>{own ? 'Editar a minha avaliação' : 'Avaliar este produto'}</legend>
+        <div className="rating-input">
+          {[1, 2, 3, 4, 5].map(n => (
+            <label key={n}>
+              <input type="radio" name="rating" value={n} required checked={rating === n}
+                onChange={() => setRating(n)}
+                aria-label={n + (n === 1 ? ' estrela' : ' estrelas')} />
+              <span aria-hidden="true">{n} ★</span>
+            </label>
+          ))}
+        </div>
+        <label>Comentário opcional (até 600 caracteres)
+          <textarea name="comment" rows={3} maxLength={600} value={comment}
+            onChange={event => setComment(event.target.value)} />
+        </label>
+        <button type="submit" className="shop-button">{busy ? 'A guardar…' : 'Guardar avaliação'}</button>
+      </fieldset>
+    </form>
   )
 }

@@ -1,3 +1,4 @@
+import { useFields } from '../hooks/useFields'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import './account.css'
@@ -5,18 +6,21 @@ import './account.css'
 export default function AccountForm({ mode, title, action, onSubmit, user, notice }) {
   const login = mode === 'login'
   const profile = mode === 'profile'
+  const { values, field } = useFields({
+    ...(!login && { firstName: user?.first_name ?? '', lastName: user?.last_name ?? '' }),
+    ...(!profile && { email: '', password: '' }),
+  })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [saved, setSaved] = useState(false)
 
   async function submit(event) {
     event.preventDefault()
-    const fields = Object.fromEntries(new FormData(event.currentTarget))
     setBusy(true)
     setError('')
     setSaved(false)
     try {
-      await onSubmit(fields)
+      await onSubmit(values)
       if (profile) setSaved(true)
     } catch (failure) {
       setError(failure.message)
@@ -43,22 +47,22 @@ export default function AccountForm({ mode, title, action, onSubmit, user, notic
               {!login && (
                 <div className="name-pair">
                   <label>Nome próprio
-                    <input name="firstName" autoComplete="given-name" maxLength={60}
-                      required defaultValue={user?.first_name} />
+                    <input {...field('firstName')} autoComplete="given-name" maxLength={60}
+                      required />
                   </label>
                   <label>Apelido
-                    <input name="lastName" autoComplete="family-name" maxLength={60}
-                      required defaultValue={user?.last_name} />
+                    <input {...field('lastName')} autoComplete="family-name" maxLength={60}
+                      required />
                   </label>
                 </div>
               )}
               {!profile && (
                 <>
                   <label>Email
-                    <input name="email" type="email" autoComplete="username" required maxLength={254} />
+                    <input {...field('email')} type="email" autoComplete="username" required maxLength={254} />
                   </label>
                   <label>Palavra-passe
-                    <input name="password" type="password" required maxLength={128}
+                    <input {...field('password')} type="password" required maxLength={128}
                       minLength={login ? undefined : 12}
                       aria-describedby={login ? undefined : 'regra'}
                       autoComplete={login ? 'current-password' : 'new-password'} />
