@@ -1,4 +1,3 @@
-import { openAccountDatabase } from './accounts.js'
 import { insertCategory } from '../repositories/categoriesRepository.js'
 import { insertProduct } from '../repositories/productsRepository.js'
 
@@ -36,14 +35,7 @@ export function seedCatalog(db) {
   }).immediate()
 }
 
+// Compatibilidade com o comando da Etapa 5: nunca abrir ou completar uma base existente.
 if (import.meta.main) {
-  if (process.env.ACADEMIC_DEMO !== '1' || process.env.NODE_ENV === 'production') {
-    throw new Error('Use apenas a base académica local com ACADEMIC_DEMO=1.')
-  }
-  const db = openAccountDatabase()
-  try {
-    console.info(seedCatalog(db))
-  } finally {
-    db.close()
-  }
+  console.info('O catálogo já faz parte de npm.cmd run demo -w server. Use uma cópia limpa para uma nova demonstração.')
 }

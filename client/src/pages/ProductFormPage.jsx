@@ -1,3 +1,4 @@
+import { useFields } from '../hooks/useFields'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { useAuth } from '../context/AuthContext'
@@ -30,6 +31,11 @@ export default function ProductFormPage() {
 function ProductForm({ categories, images, product }) {
   const navigate = useNavigate()
   const { setUser } = useAuth()
+  const { values, field } = useFields({
+    name: product?.name ?? '', description: product?.description ?? '',
+    categoryId: product?.categoryId ?? '', stock: product?.stock ?? '',
+    price: product ? (product.priceCents / 100).toFixed(2).replace('.', ',') : '',
+  })
   const [imagePath, setImagePath] = useState(product?.imagePath || '')
   const [preview, setPreview] = useState('')
   const [current, setCurrent] = useState(null)
@@ -58,13 +64,12 @@ function ProductForm({ categories, images, product }) {
 
   async function save(event) {
     event.preventDefault()
-    const form = new FormData(event.currentTarget)
     const fields = {
-      name: form.get('name'),
-      description: form.get('description'),
-      categoryId: Number(form.get('categoryId')),
-      stock: Number(form.get('stock')),
-      price: form.get('price'),
+      name: values.name,
+      description: values.description,
+      categoryId: Number(values.categoryId),
+      stock: Number(values.stock),
+      price: values.price,
       ...(current || (keep && imagePath === product.imagePath) ? {} : { imagePath: imagePath || null }),
     }
     setBusy(true)
@@ -88,25 +93,24 @@ function ProductForm({ categories, images, product }) {
       <fieldset disabled={busy}>
         <legend>Todos os campos são obrigatórios, exceto a imagem.</legend>
         <label>Nome do produto
-          <input name="name" required maxLength={120} defaultValue={product?.name} />
+          <input {...field('name')} required maxLength={120} />
         </label>
         <label>Descrição
-          <textarea name="description" rows={5} required maxLength={3000} defaultValue={product?.description} />
+          <textarea {...field('description')} rows={5} required maxLength={3000} />
         </label>
         <label>Categoria
-          <select name="categoryId" defaultValue={product?.categoryId ?? ''} required>
+          <select {...field('categoryId')} required>
             <option value="">Escolher categoria</option>
             {categories.map(option => <option value={option.id} key={option.id}>{option.name}</option>)}
           </select>
         </label>
         <div className="product-numbers">
           <label>Preço (€)
-            <input name="price" inputMode="decimal" required placeholder="19,90" maxLength={10}
-              pattern="[0-9]{1,7}([.,][0-9]{1,2})?" title="Exemplo: 19,90"
-              defaultValue={product && (product.priceCents / 100).toFixed(2).replace('.', ',')} />
+            <input {...field('price')} inputMode="decimal" required placeholder="19,90" maxLength={10}
+              pattern="[0-9]{1,7}([.,][0-9]{1,2})?" title="Exemplo: 19,90" />
           </label>
           <label>Stock
-            <input name="stock" type="number" min={0} step={1} max={1000000} required defaultValue={product?.stock} />
+            <input {...field('stock')} type="number" min={0} step={1} max={1000000} required />
           </label>
         </div>
         <label>Imagem (opcional)
